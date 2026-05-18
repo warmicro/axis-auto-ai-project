@@ -1,0 +1,161 @@
+{
+  "name": "Start Caller",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-1",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_SHEET_ID",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "list"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "status",
+              "lookupValue": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sheets-read-1",
+      "name": "Get Pending Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [460, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets - Cold Calls"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "loop-1",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.vapi.ai/call",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"assistantId\": \"REPLACE_WITH_YOUR_ASSISTANT_ID\",\n  \"phoneNumberId\": \"REPLACE_WITH_YOUR_PHONE_NUMBER_ID\",\n  \"customer\": {\n    \"number\": \"{{ $json.phone_number }}\",\n    \"name\": \"{{ $json.owner_name }}\"\n  },\n  \"assistantOverrides\": {\n    \"variableValues\": {\n      \"owner_name\": \"{{ $json.owner_name }}\",\n      \"business_name\": \"{{ $json.business_name }}\",\n      \"industry\": \"{{ $json.industry }}\",\n      \"pain_points\": \"{{ $json.pain_points }}\"\n    }\n  }\n}",
+        "options": {}
+      },
+      "id": "http-vapi-1",
+      "name": "Trigger Vapi Call",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_VAPI_AUTH_CRED_ID",
+          "name": "Vapi Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_SHEET_ID",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "phone_number": "={{ $('Loop Over Items').item.json.phone_number }}",
+            "call_id": "={{ $json.id }}",
+            "status": "dialing"
+          },
+          "matchingColumns": ["phone_number"]
+        },
+        "options": {}
+      },
+      "id": "sheets-update-callid",
+      "name": "Save Call ID to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1120, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets - Cold Calls"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "id": "wait-1",
+      "name": "Wait Between Calls",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1340, 300]
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [[{ "node": "Get Pending Leads", "type": "main", "index": 0 }]]
+    },
+    "Get Pending Leads": {
+      "main": [[{ "node": "Loop Over Items", "type": "main", "index": 0 }]]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [{ "node": "Trigger Vapi Call", "type": "main", "index": 0 }]
+      ]
+    },
+    "Trigger Vapi Call": {
+      "main": [[{ "node": "Save Call ID to Sheet", "type": "main", "index": 0 }]]
+    },
+    "Save Call ID to Sheet": {
+      "main": [[{ "node": "Wait Between Calls", "type": "main", "index": 0 }]]
+    },
+    "Wait Between Calls": {
+      "main": [[{ "node": "Loop Over Items", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

@@ -1,0 +1,26 @@
+{
+  "type": "function",
+  "function": {
+    "name": "book_meeting",
+    "description": "Book a meeting with the prospect. Use this IMMEDIATELY when they verbally agree to a specific meeting date and time. Confirm the date and time with the prospect first by repeating it back to them, then call this tool. After this tool succeeds, briefly confirm the booking and proceed toward ending the call.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "meeting_time": {
+          "type": "string",
+          "description": "The agreed meeting date and time in ISO 8601 format with timezone, e.g. '2025-04-15T14:30:00-05:00'. If timezone is unclear, default to the prospect's local time."
+        }
+      },
+      "required": ["meeting_time"]
+    }
+  },
+  "server": {
+    "url": "REPLACE_WITH_YOUR_N8N_WEBHOOK_URL_FOR_BOOK_MEETING"
+  },
+  "messages": [
+    {
+      "type": "request-start",
+      "content": "Booking that meeting for you now..."
+    }
+  ]
+}

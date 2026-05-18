@@ -1,0 +1,89 @@
+{
+  "name": "Webhook: book_meeting",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "book-meeting",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-1",
+      "name": "Vapi Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "book-meeting"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst toolCall = body.message?.toolCallList?.[0] || body.message?.toolCalls?.[0];\nconst args = toolCall?.arguments || toolCall?.function?.arguments || {};\nconst callId = body.message?.call?.id || 'unknown';\n\nreturn [{\n  json: {\n    call_id: callId,\n    meeting_booked: args.meeting_time || args.time || args.datetime || '',\n    tool_call_id: toolCall?.id || ''\n  }\n}];"
+      },
+      "id": "code-1",
+      "name": "Extract Vapi Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_SHEET_ID",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "call_id": "={{ $json.call_id }}",
+            "meeting_booked": "={{ $json.meeting_booked }}",
+            "status": "success"
+          },
+          "matchingColumns": ["call_id"]
+        },
+        "options": {}
+      },
+      "id": "sheets-1",
+      "name": "Update Lead Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [680, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets - Cold Calls"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"results\": [\n    {\n      \"toolCallId\": \"{{ $('Extract Vapi Payload').item.json.tool_call_id }}\",\n      \"result\": \"Meeting booked successfully\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "respond-1",
+      "name": "Respond to Vapi",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [900, 300]
+    }
+  ],
+  "connections": {
+    "Vapi Webhook": {
+      "main": [[{ "node": "Extract Vapi Payload", "type": "main", "index": 0 }]]
+    },
+    "Extract Vapi Payload": {
+      "main": [[{ "node": "Update Lead Row", "type": "main", "index": 0 }]]
+    },
+    "Update Lead Row": {
+      "main": [[{ "node": "Respond to Vapi", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}
